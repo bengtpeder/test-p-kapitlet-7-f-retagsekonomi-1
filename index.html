@@ -1,0 +1,331 @@
+import React, { useState, useEffect } from 'react';
+import { Mail, CheckCircle, XCircle, ArrowRight, BookOpen, AlertCircle, PieChart, TrendingUp, DollarSign } from 'lucide-react';
+
+const ExamApp = () => {
+  const [currentStep, setCurrentStep] = useState('start'); // start, quiz, finish
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+  const [selectedOption, setSelectedOption] = useState(null);
+  const [textInput, setTextInput] = useState('');
+
+  // Data based on the uploaded PDF "B3_Kapitel 7..."
+  const questions = [
+    {
+      id: 1,
+      type: 'mcq',
+      difficulty: 'Grundnivå',
+      question: 'Enligt texten, när uppstår en "Inkomst"?',
+      options: [
+        'När kunden betalar fakturan (pengarna kommer in)',
+        'Vid försäljningstillfället (när fakturan skickas)',
+        'När varan har förbrukats helt',
+        'Vid årets slut när man gör bokslut'
+      ],
+      correctAnswer: 1, // Index of correct option
+      explanation: 'Helt rätt! En inkomst uppstår vid själva försäljningstillfället. Inbetalningen sker först när kunden betalar.'
+    },
+    {
+      id: 2,
+      type: 'mcq',
+      difficulty: 'Grundnivå',
+      question: 'Vad är definitionen av en "Kostnad"?',
+      options: [
+        'Priset man betalar vid inköpstillfället',
+        'Utbetalningen som sker från bankkontot',
+        'Värdet av en resursförbrukning under en viss period',
+        'Summan av alla fakturor under ett år'
+      ],
+      correctAnswer: 2,
+      explanation: 'Korrekt! En kostnad är en periodiserad utgift, alltså värdet av det man faktiskt förbrukat under perioden (t.ex. genom avskrivning).'
+    },
+    {
+      id: 3,
+      type: 'fill-in',
+      difficulty: 'Mellannivå',
+      question: 'Beräkna varukostnad. Fyll i det saknade begreppet i formeln från texten:',
+      codeSnippet: 'Ingående Lager + ___________ - Utgående Lager = Periodens Varukostnad',
+      correctKeywords: ['varuinköp', 'inköp', 'årets inköp', 'periodens varuinköp'],
+      explanation: 'Snyggt! Formeln är: Ingående lager + Varuinköp - Utgående lager = Varukostnad. Det är så man periodiserar varor.'
+    },
+    {
+      id: 4,
+      type: 'scenario',
+      difficulty: 'Mellannivå',
+      question: 'Du köper en lastbil för 1 000 000 kr. Den ska användas i 5 år. Vad blir KOSTNADEN år 1?',
+      options: [
+        '1 000 000 kr',
+        '0 kr (eftersom den betalas på avbetalning)',
+        '200 000 kr',
+        '500 000 kr'
+      ],
+      correctAnswer: 2,
+      explanation: 'Exakt! Utgiften är 1 miljon, men kostnaden fördelas över nyttjandeperioden (avskrivning). 1 000 000 / 5 = 200 000 kr/år.'
+    },
+    {
+      id: 5,
+      type: 'debug',
+      difficulty: 'Avancerad',
+      question: 'Hitta felet! Klicka på det påstående i texten nedan som är FELAKTIGT enligt redovisningsprinciperna i dokumentet.',
+      segments: [
+        { text: "Resultaträkningen visar företagets intäkter och kostnader. ", isError: false },
+        { text: "Om intäkterna är högre än kostnaderna blir det vinst. ", isError: false },
+        { text: "Amortering på lån räknas som en kostnad och sänker resultatet. ", isError: true },
+        { text: "Vinsten ökar det egna kapitalet i balansräkningen.", isError: false }
+      ],
+      explanation: 'Bra upptäckt! Amortering (avbetalning av skuld) är INTE en kostnad. Det är ett utflöde av pengar som minskar skulden och kassan i balansräkningen, men det påverkar inte resultatet.'
+    }
+  ];
+
+  const handleOptionClick = (index) => {
+    if (showFeedback) return;
+    setSelectedOption(index);
+    const correct = index === questions[questionIndex].correctAnswer;
+    setIsCorrect(correct);
+    setShowFeedback(true);
+    if (correct) setScore(score + 1);
+  };
+
+  const handleTextSubmit = (e) => {
+    e.preventDefault();
+    if (showFeedback) return;
+    const currentQ = questions[questionIndex];
+    const isMatch = currentQ.correctKeywords.some(keyword => textInput.toLowerCase().includes(keyword));
+    
+    setIsCorrect(isMatch);
+    setShowFeedback(true);
+    if (isMatch) setScore(score + 1);
+  };
+
+  const handleDebugClick = (isError) => {
+    if (showFeedback) return;
+    setIsCorrect(isError);
+    setShowFeedback(true);
+    if (isError) setScore(score + 1);
+  };
+
+  const nextQuestion = () => {
+    if (questionIndex < questions.length - 1) {
+      setQuestionIndex(questionIndex + 1);
+      setShowFeedback(false);
+      setSelectedOption(null);
+      setTextInput('');
+    } else {
+      setCurrentStep('finish');
+    }
+  };
+
+  const getEmailLink = () => {
+    const subject = encodeURIComponent("Provresultat: Ekonomiska Grundbegrepp");
+    const body = encodeURIComponent(`Hej,\n\nHär är mitt resultat från det interaktiva provet.\n\nPoäng: ${score} av ${questions.length}\nDatum: ${new Date().toLocaleDateString()}\n\nMvh,\n[Ditt Namn]`);
+    return `mailto:tbbn02@arvidsjaur.se?subject=${subject}&body=${body}`;
+  };
+
+  // --- RENDERING COMPONENTS ---
+
+  const StartScreen = () => (
+    <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-6 animate-fade-in">
+      <div className="bg-blue-100 p-6 rounded-full">
+        <BookOpen size={64} className="text-blue-600" />
+      </div>
+      <h1 className="text-4xl font-bold text-slate-800">Ekonomiska Grundbegrepp</h1>
+      <p className="text-slate-600 max-w-md text-lg">
+        Välkommen till ditt interaktiva prov. Vi kommer testa din kunskap om inkomster, utgifter, periodisering och bokslut baserat på ditt kursmaterial.
+      </p>
+      <button 
+        onClick={() => setCurrentStep('quiz')}
+        className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-10 rounded-full shadow-lg transform transition hover:scale-105 flex items-center gap-2"
+      >
+        Starta Provet <ArrowRight size={20} />
+      </button>
+    </div>
+  );
+
+  const QuizScreen = () => {
+    const q = questions[questionIndex];
+
+    return (
+      <div className="max-w-2xl mx-auto w-full p-4 flex flex-col h-full justify-between">
+        {/* Progress Header */}
+        <div className="mb-6">
+          <div className="flex justify-between text-sm font-medium text-slate-500 mb-2">
+            <span>Fråga {questionIndex + 1} av {questions.length}</span>
+            <span className="text-blue-600">{q.difficulty}</span>
+          </div>
+          <div className="w-full bg-slate-200 rounded-full h-2.5">
+            <div 
+              className="bg-blue-600 h-2.5 rounded-full transition-all duration-500" 
+              style={{ width: `${((questionIndex + 1) / questions.length) * 100}%` }}
+            ></div>
+          </div>
+        </div>
+
+        {/* Question Card */}
+        <div className="bg-white rounded-2xl shadow-xl p-8 flex-grow flex flex-col justify-center">
+          <h2 className="text-2xl font-bold text-slate-800 mb-6">{q.question}</h2>
+
+          {/* MCQ TYPE */}
+          {q.type === 'mcq' || q.type === 'scenario' ? (
+            <div className="space-y-3">
+              {q.options.map((option, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleOptionClick(idx)}
+                  disabled={showFeedback}
+                  className={`w-full text-left p-4 rounded-xl border-2 transition-all duration-200 
+                    ${showFeedback && idx === q.correctAnswer ? 'bg-green-100 border-green-500 text-green-900' : ''}
+                    ${showFeedback && idx === selectedOption && idx !== q.correctAnswer ? 'bg-red-100 border-red-500 text-red-900' : ''}
+                    ${!showFeedback && selectedOption === idx ? 'bg-blue-50 border-blue-500' : 'border-slate-100 hover:border-blue-300 hover:bg-blue-50'}
+                  `}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold
+                      ${showFeedback && idx === q.correctAnswer ? 'bg-green-500 text-white' : 'bg-slate-200 text-slate-600'}
+                    `}>
+                      {String.fromCharCode(65 + idx)}
+                    </div>
+                    {option}
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {/* FILL-IN TYPE */}
+          {q.type === 'fill-in' && (
+            <div className="space-y-6">
+              <div className="bg-slate-900 text-green-400 font-mono p-6 rounded-lg text-lg">
+                {q.codeSnippet}
+              </div>
+              <form onSubmit={handleTextSubmit} className="flex gap-2">
+                <input 
+                  type="text" 
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  disabled={showFeedback}
+                  placeholder="Skriv det saknade ordet här..."
+                  className="flex-grow p-4 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none text-lg"
+                />
+                <button 
+                  type="submit"
+                  disabled={showFeedback || !textInput}
+                  className="bg-blue-600 text-white px-6 rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50"
+                >
+                  Svara
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* DEBUG TYPE */}
+          {q.type === 'debug' && (
+            <div className="bg-yellow-50 border-l-4 border-yellow-400 p-6 rounded-r-lg space-y-2">
+              <p className="text-sm text-yellow-800 font-bold uppercase mb-2">Klicka på meningen som är fel:</p>
+              <div className="space-y-1">
+                {q.segments.map((seg, idx) => (
+                  <span 
+                    key={idx}
+                    onClick={() => handleDebugClick(seg.isError)}
+                    className={`inline cursor-pointer hover:bg-yellow-200 px-1 rounded transition 
+                      ${showFeedback && seg.isError ? 'bg-red-200 line-through decoration-red-600' : ''}
+                      ${showFeedback && !seg.isError ? 'opacity-50' : ''}
+                    `}
+                  >
+                    {seg.text}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Feedback Area */}
+        <div className={`mt-6 transition-all duration-500 ${showFeedback ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 invisible'}`}>
+          <div className={`p-6 rounded-xl flex items-start gap-4 ${isCorrect ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}>
+            {isCorrect ? <CheckCircle className="shrink-0 text-green-600" /> : <XCircle className="shrink-0 text-red-600" />}
+            <div>
+              <h3 className="font-bold text-lg mb-1">{isCorrect ? 'Rätt svar!' : 'Tyvärr, det var fel.'}</h3>
+              <p className="leading-relaxed">{q.explanation}</p>
+            </div>
+            <button 
+              onClick={nextQuestion}
+              className="ml-auto bg-slate-900 text-white px-6 py-3 rounded-lg font-bold hover:bg-slate-700 whitespace-nowrap"
+            >
+              Nästa
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const FinishScreen = () => {
+    const percentage = Math.round((score / questions.length) * 100);
+    let feedbackMsg = "";
+    if (percentage === 100) feedbackMsg = "Utmärkt! Du har full koll på de ekonomiska begreppen.";
+    else if (percentage >= 80) feedbackMsg = "Mycket bra! Du förstår grunderna väl.";
+    else if (percentage >= 50) feedbackMsg = "Godkänt, men repetera gärna periodisering och bokföringsprinciperna.";
+    else feedbackMsg = "Det verkar som att du behöver läsa igenom kapitel 7 en gång till.";
+
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-8 animate-fade-in">
+        <div className="relative">
+          <PieChart size={100} className={percentage > 50 ? "text-green-500" : "text-yellow-500"} />
+          <div className="absolute inset-0 flex items-center justify-center font-bold text-2xl text-slate-700">
+            {score}/{questions.length}
+          </div>
+        </div>
+        
+        <div className="space-y-2">
+          <h2 className="text-3xl font-bold text-slate-800">Provet är klart!</h2>
+          <p className="text-xl text-slate-600 max-w-lg mx-auto">{feedbackMsg}</p>
+        </div>
+
+        <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md text-left space-y-4">
+          <h3 className="font-bold text-slate-500 uppercase text-xs tracking-wider">Sammanfattning</h3>
+          <div className="flex items-center gap-3">
+            <TrendingUp className="text-blue-500" />
+            <span className="flex-grow font-medium">Poäng</span>
+            <span className="font-bold">{score} poäng ({percentage}%)</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <DollarSign className="text-purple-500" />
+            <span className="flex-grow font-medium">Betyg</span>
+            <span className="font-bold">{percentage > 85 ? 'A' : percentage > 70 ? 'C' : percentage > 50 ? 'E' : 'F'}</span>
+          </div>
+        </div>
+
+        <div className="flex gap-4">
+          <button 
+            onClick={() => window.location.reload()}
+            className="px-6 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-600 hover:bg-slate-50"
+          >
+            Starta om
+          </button>
+          <a 
+            href={getEmailLink()}
+            className="px-6 py-3 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 flex items-center gap-2 shadow-lg"
+          >
+            <Mail size={18} /> Maila Resultat
+          </a>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="w-full h-screen bg-gradient-to-br from-indigo-50 to-blue-100 flex items-center justify-center p-4 font-sans text-slate-800">
+      <div className="w-full max-w-4xl h-[80vh] bg-white/80 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden relative">
+        {/* Decorative elements */}
+        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500"></div>
+        
+        {currentStep === 'start' && <StartScreen />}
+        {currentStep === 'quiz' && <QuizScreen />}
+        {currentStep === 'finish' && <FinishScreen />}
+      </div>
+    </div>
+  );
+};
+
+export default ExamApp;
